@@ -1,0 +1,19 @@
+{
+  "name": "ramstudio-mailbox-monorepo",
+  "private": true,
+  "version": "0.1.0",
+  "workspaces": [
+    "backend",
+    "email-worker",
+    "frontend"
+  ],
+  "scripts": {
+    "dev:backend": "npm --workspace backend run dev",
+    "dev:email": "npm --workspace email-worker run dev",
+    "dev:frontend": "npm --workspace frontend run dev",
+    "build": "npm run build --workspaces",
+    "test": "npm run test --workspaces",
+    "deploy:backend": "npm --workspace backend run deploy",
+    "deploy:email": "npm --workspace email-worker run deploy"
+  }
+}

@@ -1,0 +1,12 @@
+node_modules
+dist
+.dev.vars
+.wrangler
+.DS_Store
+.env
+.env.*
+backend/.dev.vars
+email-worker/.dev.vars
+backend/wrangler.toml
+email-worker/wrangler.toml
+backend/migrations/0002_bootstrap_admin.sql
