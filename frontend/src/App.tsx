@@ -276,13 +276,36 @@ function AdminDashboard() {
 
 function AdminUsers() {
   const [users, setUsers] = useState<any[]>([]);
-  useEffect(() => { api("/admin/users").then(setUsers).catch(() => setUsers([])); }, []);
+  const [query, setQuery] = useState("");
+  const [error, setError] = useState("");
+
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      const q = query.trim();
+      const path = q ? `/admin/users?q=${encodeURIComponent(q)}` : "/admin/users";
+      api(path).then((result) => {
+        setUsers(result);
+        setError("");
+      }).catch(() => {
+        setUsers([]);
+        setError("Failed to load users");
+      });
+    }, 200);
+
+    return () => clearTimeout(timer);
+  }, [query]);
+
   return (
     <section className="card">
       <div className="section-head">
         <h2>Users</h2>
         <Link className="chip-link" to="/admin/users/create">+ Add User</Link>
       </div>
+      <label className="field-label">
+        Search users
+        <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="search by email, contoh: haruna" />
+      </label>
+      {error && <p className="error">{error}</p>}
       <div className="table-list">
         {users.map((u) => (
           <Link key={u.id} className="table-row" to={`/admin/users/${u.id}`}>
@@ -389,20 +412,58 @@ function AdminUserDetail() {
   const { id } = useParams();
   const [u, setU] = useState<any>(null);
   const [newPass, setNewPass] = useState("");
+  const [resetOpen, setResetOpen] = useState(false);
+  const [resetPassword, setResetPassword] = useState("");
+  const [resetError, setResetError] = useState("");
+  const [message, setMessage] = useState("");
   useEffect(() => { if (id) api(`/admin/users/${id}`).then(setU); }, [id]);
   if (!u) return <p>Loading...</p>;
   return (
-    <section className="card">
-      <h2>{u.email}</h2>
-      <p>Status: {u.status}</p>
-      <p>Messages: {u.message_count}</p>
-      <div className="actions">
-        <button onClick={async () => { const r = await api(`/admin/users/${id}/reset-password`, { method: "POST" }); setNewPass(r.generatedPassword); }}>Reset Password</button>
-        <button onClick={async () => { await api(`/admin/users/${id}/suspend`, { method: "POST" }); setU(await api(`/admin/users/${id}`)); }}>Suspend</button>
-        <button className="danger" onClick={async () => { await api(`/admin/users/${id}/delete`, { method: "POST" }); setU(await api(`/admin/users/${id}`)); }}>Delete</button>
-      </div>
-      {newPass && <p className="info">New password: {newPass}</p>}
-    </section>
+    <>
+      <section className="card">
+        <h2>{u.email}</h2>
+        <p>Status: {u.status}</p>
+        <p>Messages: {u.message_count}</p>
+        <div className="actions">
+          <button onClick={() => { setResetOpen(true); setResetPassword(""); setResetError(""); setNewPass(""); }}>Reset Password</button>
+          {u.status !== "active" && <button onClick={async () => { await api(`/admin/users/${id}/activate`, { method: "POST" }); setU(await api(`/admin/users/${id}`)); setMessage("User activated."); }}>Activate Account</button>}
+          {u.status !== "suspended" && <button onClick={async () => { await api(`/admin/users/${id}/suspend`, { method: "POST" }); setU(await api(`/admin/users/${id}`)); setMessage("User suspended."); }}>Suspend</button>}
+          {u.status !== "deleted" && <button className="danger" onClick={async () => { await api(`/admin/users/${id}/delete`, { method: "POST" }); setU(await api(`/admin/users/${id}`)); setMessage("User deleted."); }}>Delete</button>}
+        </div>
+        {message && <p className="info">{message}</p>}
+        {newPass && <p className="info">New password: {newPass}</p>}
+      </section>
+
+      {resetOpen && (
+        <div className="modal-backdrop" onClick={() => setResetOpen(false)}>
+          <div className="modal" onClick={(e) => e.stopPropagation()}>
+            <h2>Reset Password</h2>
+            <p className="muted">Set a new password for {u.email}.</p>
+            <form className="form-grid" onSubmit={async (e) => {
+              e.preventDefault();
+              setResetError("");
+              try {
+                const r = await api(`/admin/users/${id}/reset-password`, { method: "POST", body: JSON.stringify({ password: resetPassword }) });
+                setNewPass(r.generatedPassword);
+                setMessage("Password updated.");
+                setResetPassword("");
+                setResetOpen(false);
+              } catch (err) {
+                setResetError(err instanceof Error ? err.message : "Failed to reset password");
+              }
+            }}>
+              <label className="field-label">
+                New password
+                <PasswordInput value={resetPassword} onChange={setResetPassword} placeholder="New password" />
+              </label>
+              {resetError && <p className="error">{resetError}</p>}
+              <button>Update Password</button>
+              <button type="button" className="ghost" onClick={() => setResetOpen(false)}>Cancel</button>
+            </form>
+          </div>
+        </div>
+      )}
+    </>
   );
 }
 

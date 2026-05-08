@@ -213,7 +213,12 @@ app.post("/me/messages/:id/delete", requireAuth, async (c) => {
 });
 
 app.get("/admin/users", requireAuth, requireAdmin, async (c) => {
-  const rows = await c.env.DB.prepare("SELECT id,email,role,status,created_at,last_login_at FROM users ORDER BY created_at DESC").all();
+  const q = (c.req.query("q") ?? "").trim().toLowerCase();
+  const rows = q
+    ? await c.env.DB.prepare(
+      "SELECT id,email,role,status,created_at,last_login_at FROM users WHERE email LIKE ? ORDER BY created_at DESC LIMIT 200",
+    ).bind(`%${q}%`).all()
+    : await c.env.DB.prepare("SELECT id,email,role,status,created_at,last_login_at FROM users ORDER BY created_at DESC LIMIT 200").all();
   return c.json(rows.results ?? []);
 });
 
@@ -271,6 +276,13 @@ app.post("/admin/users/:id/suspend", requireAuth, requireAdmin, async (c) => {
   const id = c.req.param("id");
   await c.env.DB.prepare("UPDATE users SET status='suspended', updated_at=? WHERE id = ?").bind(nowIso(), id).run();
   await audit(c, "suspend_user", id, {});
+  return c.json({ ok: true });
+});
+
+app.post("/admin/users/:id/activate", requireAuth, requireAdmin, async (c) => {
+  const id = c.req.param("id");
+  await c.env.DB.prepare("UPDATE users SET status='active', updated_at=? WHERE id = ?").bind(nowIso(), id).run();
+  await audit(c, "activate_user", id, {});
   return c.json({ ok: true });
 });
 
