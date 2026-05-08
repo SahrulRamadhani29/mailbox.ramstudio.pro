@@ -148,6 +148,7 @@ function AdminShell() {
             <Link to="/admin/users/create">Add User</Link>
             <Link to="/admin/messages">Messages</Link>
             <Link to="/admin/audit">Audit</Link>
+            <Link to="/admin/account">Account</Link>
           </nav>
         </header>
         <Outlet />
@@ -299,6 +300,8 @@ function AdminCreateUser() {
   const [password, setPassword] = useState("");
   const [templatePassword, setTemplatePassword] = useState("@Ramagokil123");
   const [generated, setGenerated] = useState("");
+  const [message, setMessage] = useState("");
+  const [error, setError] = useState("");
   const domain = "ramstudio.pro";
 
   function makeRandomLocalPart() {
@@ -340,9 +343,17 @@ function AdminCreateUser() {
       <h2>Create User</h2>
       <form className="form-grid" onSubmit={async (e) => {
         e.preventDefault();
+        setError("");
+        setMessage("");
+        setGenerated("");
         if (!localPart.trim()) return;
-        const r = await api("/admin/users/create", { method: "POST", body: JSON.stringify({ email, password }) });
-        setGenerated(r.generatedPassword);
+        try {
+          const r = await api("/admin/users/create", { method: "POST", body: JSON.stringify({ email, password }) });
+          setGenerated(r.generatedPassword);
+          setMessage(r.restored ? "Deleted user restored with the new password." : "User created successfully.");
+        } catch (err) {
+          setError(err instanceof Error ? err.message : "Failed to create user");
+        }
       }}>
         <label className="field-label">
           Email local name
@@ -365,8 +376,10 @@ function AdminCreateUser() {
           <PasswordInput value={password} onChange={setPassword} placeholder="isi atau pakai template" />
         </label>
         <p className="muted">Final email: <strong>{localPart ? email : "-"}</strong></p>
+        {error && <p className="error">{error}</p>}
         <button>Create User</button>
       </form>
+      {message && <p className="info">{message}</p>}
       {generated && <p className="info">Generated password: {generated}</p>}
     </section>
   );
@@ -412,6 +425,59 @@ function AdminAudit() {
   );
 }
 
+function AdminAccount() {
+  const [oldPassword, setOldPassword] = useState("");
+  const [newPassword, setNewPassword] = useState("");
+  const [confirmPassword, setConfirmPassword] = useState("");
+  const [message, setMessage] = useState("");
+  const [error, setError] = useState("");
+  const navigate = useNavigate();
+
+  return (
+    <section className="card">
+      <h2>Admin Account</h2>
+      <p className="muted">Change your admin password. You will stay logged in after updating it.</p>
+      <form className="form-grid" onSubmit={async (e) => {
+        e.preventDefault();
+        setError("");
+        setMessage("");
+        if (newPassword !== confirmPassword) {
+          setError("New password confirmation does not match");
+          return;
+        }
+        try {
+          await api("/auth/change-password", { method: "POST", body: JSON.stringify({ oldPassword, newPassword }) });
+          setOldPassword("");
+          setNewPassword("");
+          setConfirmPassword("");
+          setMessage("Admin password updated successfully.");
+        } catch (err) {
+          setError(err instanceof Error ? err.message : "Failed to update password");
+        }
+      }}>
+        <label className="field-label">
+          Current password
+          <PasswordInput value={oldPassword} onChange={setOldPassword} placeholder="Current password" />
+        </label>
+        <label className="field-label">
+          New password
+          <PasswordInput value={newPassword} onChange={setNewPassword} placeholder="New password" />
+        </label>
+        <label className="field-label">
+          Confirm new password
+          <PasswordInput value={confirmPassword} onChange={setConfirmPassword} placeholder="Confirm new password" />
+        </label>
+        {error && <p className="error">{error}</p>}
+        <button>Update Password</button>
+      </form>
+      {message && <p className="info">{message}</p>}
+      <div className="actions">
+        <button className="ghost" onClick={async () => { await api("/auth/logout", { method: "POST" }); navigate("/admin/login"); }}>Logout Admin</button>
+      </div>
+    </section>
+  );
+}
+
 export default function App() {
   return (
     <Routes>
@@ -432,6 +498,7 @@ export default function App() {
           <Route path="/admin/users/:id" element={<AdminUserDetail />} />
           <Route path="/admin/messages" element={<AdminMessages />} />
           <Route path="/admin/audit" element={<AdminAudit />} />
+          <Route path="/admin/account" element={<AdminAccount />} />
         </Route>
       </Route>
 

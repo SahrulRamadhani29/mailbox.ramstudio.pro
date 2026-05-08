@@ -225,6 +225,17 @@ app.post("/admin/users/create", requireAuth, requireAdmin, async (c) => {
 
   const plainPassword = body.data.password ?? crypto.randomUUID().replace(/-/g, "").slice(0, 14);
   const hash = await bcrypt.hash(plainPassword, 12);
+  const existingUser = await getUserByEmail(c.env.DB, email);
+  if (existingUser) {
+    if (existingUser.status !== "deleted") return c.json({ error: "Email already exists" }, 409);
+
+    await c.env.DB.prepare("UPDATE users SET password_hash = ?, status = 'active', updated_at = ? WHERE id = ?")
+      .bind(hash, nowIso(), existingUser.id)
+      .run();
+    await audit(c, "restore_user", existingUser.id, { email, custom_password: Boolean(body.data.password) });
+    return c.json({ ok: true, userId: existingUser.id, email, generatedPassword: plainPassword, restored: true });
+  }
+
   const id = randomId();
   await c.env.DB.prepare(
     "INSERT INTO users (id,email,password_hash,role,status,created_at,updated_at) VALUES (?,?,?,?,?,?,?)",
